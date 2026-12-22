@@ -126,6 +126,9 @@ class AuthenticationTest(unittest.TestCase):
         query = urllib.parse.parse_qs(parts.query, keep_blank_values=True)
         self.assertEqual(query["redirect_uri"], ["https://app.example/cb?a=1&b=2"])
         self.assertEqual(query["client_id"], ["cid"])
+        self.assertEqual(query["state"], [""])
+        with_state = urllib.parse.urlsplit(api.oauth_url("https://app.example/cb", state="s1"))
+        self.assertEqual(urllib.parse.parse_qs(with_state.query)["state"], ["s1"])
 
     def test_connect_api(self) -> None:
         api, fake = make_client()

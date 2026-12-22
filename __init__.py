@@ -298,14 +298,18 @@ class WaApiClient:
         self.api_endpoint = f"{self.base_api_endpoint}/v2.1/Accounts/{account_id}/"
         self.public_api_endpoint = f"{self.base_public_api_endpoint}/v1/Accounts/{account_id}/"
 
-    def oauth_url(self, redirect_uri: str) -> str:
-        """URL of the Wild Apricot single sign-on page for this site."""
+    def oauth_url(self, redirect_uri: str, state: str = "") -> str:
+        """URL of the Wild Apricot single sign-on page for this site.
+
+        Pass an unguessable ``state`` and check it on the redirect to stop
+        login CSRF.
+        """
         query = urllib.parse.urlencode(
             {
                 "client_id": self.client_id or "",
                 "redirect_uri": redirect_uri,
                 "scope": "contacts_me",
-                "state": "",
+                "state": state,
             }
         )
         return f"https://{self.site_host}/sys/login/OAuthLogin?{query}"
