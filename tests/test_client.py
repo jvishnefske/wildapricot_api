@@ -5,9 +5,12 @@ from __future__ import annotations
 import base64
 import datetime
 import secrets
+import ssl
 import unittest
 import urllib.error
 import urllib.parse
+import urllib.request
+from unittest import mock
 
 import wildapricot_api as wa
 
@@ -522,12 +525,56 @@ class MakeIctSpecificTest(unittest.TestCase):
         self.assertIsNone(api.SetArchived(1))
 
 
+def https_context(opener: urllib.request.OpenerDirector) -> ssl.SSLContext:
+    """The TLS context of the opener's only HTTPS handler."""
+    (https,) = [h for h in opener.handlers if isinstance(h, urllib.request.HTTPSHandler)]
+    return https._context
+
+
 class OpenerTest(unittest.TestCase):
     def test_default_opener_has_no_file_or_http_handler(self) -> None:
         opener = wa.WaApiClient()._opener
         names = {type(h).__name__ for h in opener.handlers}
         self.assertIn("HTTPSHandler", names)
         self.assertFalse(names & {"FileHandler", "HTTPHandler", "FTPHandler", "DataHandler"})
+
+    def test_default_opener_verifies_server_certificates(self) -> None:
+        context = https_context(wa.WaApiClient()._opener)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+        self.assertGreaterEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
+
+    def test_verified_tls_context(self) -> None:
+        context = wa.verified_tls_context()
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+        self.assertIs(https_context(wa._build_opener(context)), context)
+
+    def test_opener_refuses_unverified_context(self) -> None:
+        no_certificate = mock.Mock(spec=ssl.SSLContext, verify_mode=ssl.CERT_NONE)
+        no_certificate.check_hostname = True
+        no_hostname = mock.Mock(spec=ssl.SSLContext, verify_mode=ssl.CERT_REQUIRED)
+        no_hostname.check_hostname = False
+        optional = mock.Mock(spec=ssl.SSLContext, verify_mode=ssl.CERT_OPTIONAL)
+        optional.check_hostname = True
+        for context in (no_certificate, no_hostname, optional):
+            with self.subTest(verify_mode=context.verify_mode), self.assertRaises(ValueError):
+                wa._build_opener(context)
+
+
+class LegacyNameTest(unittest.TestCase):
+    def test_camelcase_names_resolve_to_pep8_methods(self) -> None:
+        api = wa.WaApiClient()
+        for legacy, current in wa._LEGACY_NAMES.items():
+            with self.subTest(legacy=legacy):
+                self.assertEqual(getattr(api, legacy), getattr(api, current))
+                self.assertIn(legacy, dir(api))
+
+    def test_unknown_attribute_raises_attribute_error(self) -> None:
+        api = wa.WaApiClient()
+        with self.assertRaises(AttributeError):
+            _ = api.NoSuchMethod
+        self.assertFalse(hasattr(api, "no_such_method"))
 
 
 if __name__ == "__main__":

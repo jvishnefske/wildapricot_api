@@ -129,11 +129,36 @@ def split_https_url(url: str) -> tuple[str, str]:
     return parts.netloc, f"{parts.path}{query}"
 
 
-def _build_opener() -> urllib.request.OpenerDirector:
-    """An opener that can only speak HTTPS (no file:, ftp:, data: or http:)."""
+def verified_tls_context() -> ssl.SSLContext:
+    """A TLS context that verifies the server certificate and host name.
+
+    The defaults of :func:`ssl.create_default_context` already do this; the
+    settings are spelled out so a change of default can never weaken them.
+    """
+    context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH)
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.check_hostname = True
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
+
+
+def _require_verified(context: ssl.SSLContext) -> ssl.SSLContext:
+    """Return ``context`` if it verifies certificates and host names, else raise."""
+    if context.verify_mode != ssl.CERT_REQUIRED or not context.check_hostname:
+        raise ValueError("refusing a TLS context that does not verify the server certificate")
+    return context
+
+
+def _build_opener(context: ssl.SSLContext | None = None) -> urllib.request.OpenerDirector:
+    """An opener that can only speak verified HTTPS (no file:, ftp:, data: or http:).
+
+    ``context`` defaults to :func:`verified_tls_context`; a context that skips
+    certificate or host name verification is refused with :class:`ValueError`.
+    """
+    tls = _require_verified(context if context is not None else verified_tls_context())
     opener = urllib.request.OpenerDirector()
     for handler in (
-        urllib.request.HTTPSHandler(context=ssl.create_default_context()),
+        urllib.request.HTTPSHandler(context=tls),
         urllib.request.HTTPDefaultErrorHandler(),
         urllib.request.HTTPErrorProcessor(),
         urllib.request.UnknownHandler(),
@@ -327,9 +352,9 @@ class WaApiClient:
             else:
                 self.authenticate_with_contact_credentials(username or "", password or "")
         except urllib.error.HTTPError as err:
-            logger.error("Wild Apricot refused authentication: HTTP %s", err.code)
+            logger.exception("Wild Apricot refused authentication: HTTP %s", err.code)
         except urllib.error.URLError as err:
-            logger.error("Could not reach Wild Apricot: %s", err.reason)
+            logger.exception("Could not reach Wild Apricot: %s", err.reason)
         else:
             return True
         return False
@@ -417,9 +442,11 @@ class WaApiClient:
         try:
             return self.execute_request(request_string, api_request_object, method)
         except urllib.error.HTTPError as err:
-            logger.error("Wild Apricot request failed: HTTP %s for %s", err.code, request_string)
+            logger.exception(
+                "Wild Apricot request failed: HTTP %s for %s", err.code, request_string
+            )
         except urllib.error.URLError as err:
-            logger.error("Could not reach Wild Apricot: %s", err.reason)
+            logger.exception("Could not reach Wild Apricot: %s", err.reason)
         return False
 
     def _make_rpc_request(self, request_string: str, rpc_request_object: Any = None) -> Any:
@@ -745,50 +772,64 @@ class WaApiClient:
     # ------------------------------------------------------------------
     # Backwards-compatible CamelCase names
     # ------------------------------------------------------------------
-    OauthURL = oauth_url
-    ConnectAPI = connect_api
-    WADateToDateTime = wa_date_to_datetime
-    DateTimeToWADate = datetime_to_wa_date
-    ApproveMembershipApplication = approve_membership_application
-    GetMe = get_me
-    GetAllContactIDs = get_all_contact_ids
-    GetAllContacts = get_all_contacts
-    GetFilteredContacts = get_filtered_contacts
-    GetMemberGroups = get_member_groups
-    GetContactById = get_contact_by_id
-    GetContactByEmail = get_contact_by_email
-    GetContactByNameAndDOB = get_contact_by_name_and_dob
-    GetContactByName = get_contact_by_name
-    GetContactByDOB = get_contact_by_dob
-    UpdateContact = update_contact
-    GetContactField = get_contact_field
-    UpdateContactField = update_contact_field
-    SetContactMembership = set_contact_membership
-    SetMemberGroups = set_member_groups
-    SetArchived = set_archived
-    GetContactFields = get_contact_fields
-    GetEventByID = get_event_by_id
-    GetFilteredEvents = get_filtered_events
-    GetEventsByDate = get_events_by_date
-    DeleteEvent = delete_event
-    GetRegistrationTypesByEventID = get_registration_types_by_event_id
-    GetUpcomingEvents = get_upcoming_events
-    GetPastEvents = get_past_events
-    SetEventAccessControl = set_event_access_control
-    GetRegistrationByID = get_registration_by_id
-    GetRegistrantsByEventID = get_registrants_by_event_id
-    GetRegistrationByContactID = get_registration_by_contact_id
-    GetRegistrationsByContact = get_registration_by_contact_id
-    CheckPendingPayment = check_pending_payment
-    MarkPendingPayment = mark_pending_payment
-    DeleteRegistration = delete_registration
-    GetInvoiceByID = get_invoice_by_id
-    GetInvoicesByDate = get_invoices_by_date
-    CreateInvoice = create_invoice
-    FormatInvoiceItem = format_invoice_item
-    CreatePayment = create_payment
-    GetTenders = get_tenders
-    GetTenderByName = get_tender_by_name
-    GetLogItems = get_log_items
-    SetAuthorizations = set_authorizations
-    GetAuthorizations = get_authorizations
+    def __getattr__(self, name: str) -> Any:
+        """Resolve the original CamelCase method names to their PEP 8 names."""
+        target = _LEGACY_NAMES.get(name)
+        if target is None:
+            raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
+        return getattr(self, target)
+
+    def __dir__(self) -> list[str]:
+        return sorted({*super().__dir__(), *_LEGACY_NAMES})
+
+
+# Original CamelCase name -> PEP 8 method name, kept so existing callers work.
+_LEGACY_NAMES: dict[str, str] = {
+    "OauthURL": "oauth_url",
+    "ConnectAPI": "connect_api",
+    "WADateToDateTime": "wa_date_to_datetime",
+    "DateTimeToWADate": "datetime_to_wa_date",
+    "ApproveMembershipApplication": "approve_membership_application",
+    "GetMe": "get_me",
+    "GetAllContactIDs": "get_all_contact_ids",
+    "GetAllContacts": "get_all_contacts",
+    "GetFilteredContacts": "get_filtered_contacts",
+    "GetMemberGroups": "get_member_groups",
+    "GetContactById": "get_contact_by_id",
+    "GetContactByEmail": "get_contact_by_email",
+    "GetContactByNameAndDOB": "get_contact_by_name_and_dob",
+    "GetContactByName": "get_contact_by_name",
+    "GetContactByDOB": "get_contact_by_dob",
+    "UpdateContact": "update_contact",
+    "GetContactField": "get_contact_field",
+    "UpdateContactField": "update_contact_field",
+    "SetContactMembership": "set_contact_membership",
+    "SetMemberGroups": "set_member_groups",
+    "SetArchived": "set_archived",
+    "GetContactFields": "get_contact_fields",
+    "GetEventByID": "get_event_by_id",
+    "GetFilteredEvents": "get_filtered_events",
+    "GetEventsByDate": "get_events_by_date",
+    "DeleteEvent": "delete_event",
+    "GetRegistrationTypesByEventID": "get_registration_types_by_event_id",
+    "GetUpcomingEvents": "get_upcoming_events",
+    "GetPastEvents": "get_past_events",
+    "SetEventAccessControl": "set_event_access_control",
+    "GetRegistrationByID": "get_registration_by_id",
+    "GetRegistrantsByEventID": "get_registrants_by_event_id",
+    "GetRegistrationByContactID": "get_registration_by_contact_id",
+    "GetRegistrationsByContact": "get_registration_by_contact_id",
+    "CheckPendingPayment": "check_pending_payment",
+    "MarkPendingPayment": "mark_pending_payment",
+    "DeleteRegistration": "delete_registration",
+    "GetInvoiceByID": "get_invoice_by_id",
+    "GetInvoicesByDate": "get_invoices_by_date",
+    "CreateInvoice": "create_invoice",
+    "FormatInvoiceItem": "format_invoice_item",
+    "CreatePayment": "create_payment",
+    "GetTenders": "get_tenders",
+    "GetTenderByName": "get_tender_by_name",
+    "GetLogItems": "get_log_items",
+    "SetAuthorizations": "set_authorizations",
+    "GetAuthorizations": "get_authorizations",
+}
