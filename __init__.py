@@ -591,6 +591,7 @@ class WaApiClient:
     def set_event_access_control(
         self,
         event_id: int | str,
+        *,
         restricted: bool = False,
         any_level: bool = True,
         any_group: bool = True,

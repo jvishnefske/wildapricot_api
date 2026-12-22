@@ -402,6 +402,12 @@ class EventsTest(unittest.TestCase):
         self.assertEqual(access["AvailableForLevels"], [{"Id": 3}])
         self.assertEqual(access["AccessLevel"], "Restricted")
 
+    def test_set_event_access_control_flags_are_keyword_only(self) -> None:
+        api, fake = make_authed_client()
+        with self.assertRaises(TypeError):
+            api.set_event_access_control(9, True)
+        self.assertEqual(fake.requests, [])
+
     def test_set_event_access_control_public(self) -> None:
         api, fake = make_authed_client()
         fake.queue_json(self._event())
