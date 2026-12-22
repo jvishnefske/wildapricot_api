@@ -1,1 +1,11 @@
 *__pycache__*
+*.egg-info/
+build/
+dist/
+.coverage
+.venv/
+fuzz/artifacts/
+fuzz/corpus/*/.cache
+crash-*
+timeout-*
+oom-*

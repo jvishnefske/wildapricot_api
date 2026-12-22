@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wildapricot-api"
+version = "1.0.0"
+description = "Small Wild Apricot API client used by MakeICT tools"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+]
+
+[project.urls]
+Source = "https://github.com/jvishnefske/wildapricot_api"
+
+# The repository root *is* the package, so it can keep being used as a git
+# submodule named wildapricot_api (from .wildapricot_api import WaApiClient).
+[tool.setuptools]
+packages = ["wildapricot_api"]
+package-dir = { "wildapricot_api" = "." }
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "S", "UP", "N", "SIM", "C4", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["wildapricot_api"]
+known-local-folder = ["support"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
