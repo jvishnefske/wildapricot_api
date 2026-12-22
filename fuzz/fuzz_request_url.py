@@ -17,7 +17,18 @@ def test_one_input(data: bytes) -> None:
         return
     flags = data[0]
     text = data[1:512].decode("utf-8", errors="replace")
-    if flags & 1 and not urllib.parse.urlsplit(text).scheme:
+    try:
+        relative = not urllib.parse.urlsplit(text).scheme
+    except ValueError:
+        relative = None
+    if relative is None:
+        # Not a URL at all: the client must refuse it with ValueError too.
+        try:
+            CLIENT._resolve_url(text, public=bool(flags & 2))
+        except ValueError:
+            return
+        raise AssertionError(f"unparseable URL {text!r} was accepted")
+    if flags & 1 and relative:
         # Oracle: an account-relative path can never leave the API host.
         url = CLIENT._resolve_url(text, public=bool(flags & 2))
         host, path = wa.split_https_url(url)

@@ -186,6 +186,14 @@ class RequestTest(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 api.execute_request(url)
 
+    def test_unparseable_url_is_refused_with_value_error(self) -> None:
+        # Fuzz find: "//]?" made urlsplit raise before any host check.
+        api, fake = make_authed_client()
+        for url in ("//]?\ufffd\ufffd", "https://[::1/x", "//[bad]x/"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                api.execute_request(url)
+        self.assertEqual(fake.requests, [])
+
     def test_relative_path_with_url_in_query_stays_relative(self) -> None:
         api, fake = make_authed_client()
         fake.queue_json([])
