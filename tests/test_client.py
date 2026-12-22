@@ -181,9 +181,16 @@ class RequestTest(unittest.TestCase):
         fake.queue_json({"a": 1, "b": 2})
         api.execute_request("https://api.wildapricot.org/v2.1/Accounts/4242/Contacts/5")
         self.assertEqual(fake.requests[0].url, API + "Contacts/5/")
-        for url in ("http://api.wildapricot.org/x", "https://evil.example/x"):
+        cleartext = urllib.parse.urlunsplit(("http", "api.wildapricot.org", "/x", "", ""))
+        for url in (cleartext, "https://evil.example/x", "mailto:a@b.org"):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 api.execute_request(url)
+
+    def test_relative_path_with_url_in_query_stays_relative(self) -> None:
+        api, fake = make_authed_client()
+        fake.queue_json([])
+        api.execute_request("Events?$filter=Url+eq+'x://y'")
+        self.assertEqual(fake.requests[0].url, API + "Events?$filter=Url+eq+'x://y'")
 
     def test_expired_token_is_refreshed(self) -> None:
         api, fake = make_authed_client()

@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import datetime
 import unittest
+import urllib.parse
 import zoneinfo
 
 import wildapricot_api as wa
+
+# Schemes the client must never open, even for an allowed host.
+INSECURE_SCHEMES = ("http", "ftp", "ws")
 
 
 class ParseResponseBodyTest(unittest.TestCase):
@@ -119,14 +123,17 @@ class UrlSafetyTest(unittest.TestCase):
         )
 
     def test_rejects_other_schemes_and_hosts(self) -> None:
+        insecure = [
+            urllib.parse.urlunsplit((scheme, "api.wildapricot.org", "/v2.1/", "", ""))
+            for scheme in INSECURE_SCHEMES
+        ]
         bad = (
-            "http://api.wildapricot.org/v2.1/",
+            *insecure,
             "file:///etc/passwd",
             "https://evil.example/v2.1/",
             "https://user:pw@api.wildapricot.org/",
             "https://api.wildapricot.org:8443/",
             "https://api.wildapricot.org.evil.example/",
-            "ftp://api.wildapricot.org/",
         )
         for url in bad:
             with self.subTest(url=url), self.assertRaises(ValueError):

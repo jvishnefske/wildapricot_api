@@ -338,8 +338,8 @@ class WaApiClient:
     # Requests
     # ------------------------------------------------------------------
     def _resolve_url(self, api_url: str, public: bool) -> str:
-        if api_url.startswith(("https://", "http://")):
-            url = api_url
+        if urllib.parse.urlsplit(api_url).scheme:
+            url = api_url  # absolute; split_https_url() refuses anything but https
         else:
             base = self.public_api_endpoint if public else self.api_endpoint
             url = base.rstrip("/") + "/" + api_url.lstrip("/")
