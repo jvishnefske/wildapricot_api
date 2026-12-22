@@ -402,6 +402,12 @@ class EventsTest(unittest.TestCase):
         self.assertEqual(access["AvailableForLevels"], [{"Id": 3}])
         self.assertEqual(access["AccessLevel"], "Restricted")
 
+    def test_requests_before_authentication_are_refused(self) -> None:
+        api, fake = make_client()
+        with self.assertRaises(RuntimeError):
+            api.execute_request("contacts/me")
+        self.assertEqual(fake.requests, [])
+
     def test_set_event_access_control_flags_are_keyword_only(self) -> None:
         api, fake = make_authed_client()
         with self.assertRaises(TypeError):

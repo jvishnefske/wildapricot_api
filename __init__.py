@@ -449,9 +449,6 @@ class WaApiClient:
             logger.exception("Could not reach Wild Apricot: %s", err.reason)
         return False
 
-    def _make_rpc_request(self, request_string: str, rpc_request_object: Any = None) -> Any:
-        return self._make_api_request(request_string, rpc_request_object, "POST")
-
     @staticmethod
     def wa_date_to_datetime(wa_date: str) -> datetime.datetime:
         return parse_wa_date(wa_date)
