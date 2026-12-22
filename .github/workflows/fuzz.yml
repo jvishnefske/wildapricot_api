@@ -41,7 +41,7 @@ jobs:
         run: |
           python -m pip install --require-hashes --only-binary ':all:' -r requirements-fuzz.txt
           python -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
-          python -m pip install --no-deps --only-binary ':all:' dist/*.whl
+          python -m pip install --no-deps --only-binary ':all:' --no-index --find-links dist "wildapricot_api==1.0.0"
       - name: Pick run length
         env:
           EVENT: ${{ github.event_name }}
