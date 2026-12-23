@@ -1,0 +1,6 @@
+pytest
+ruff
+bandit
+pip-audit
+build
+setuptools
