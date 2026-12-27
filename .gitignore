@@ -9,3 +9,4 @@ fuzz/corpus/*/.cache
 crash-*
 timeout-*
 oom-*
+coverage.xml

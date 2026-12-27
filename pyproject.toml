@@ -36,3 +36,7 @@ known-local-folder = ["support"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+# Repo-relative file names in coverage.xml, so SonarCloud matches them to its sources.
+relative_files = true
